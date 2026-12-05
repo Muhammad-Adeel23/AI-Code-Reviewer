@@ -70,7 +70,10 @@ namespace Services.Rag
                     pending.AddRange(chunks.Select(c => (path, c)));
                 }
 
-                const int batchSize = 32;
+                var batchSize = Math.Clamp(
+    _opt.EmbedBatchSize > 0 ? _opt.EmbedBatchSize : 25,
+    1,
+    25);
                 for (var i = 0; i < pending.Count; i += batchSize)
                 {
                     ct.ThrowIfCancellationRequested();
