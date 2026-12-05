@@ -27,7 +27,6 @@ namespace AICodeReviewer.Controllers
         public async Task<IActionResult> Run([FromBody] EvalRequest request, CancellationToken ct)
         {
             var tests = _dbContext.Users.FindAsync();
-            var test = "Data Source=db5435.public.databaseasp.net;Initial Catalog=db5123; User ID=db5123;Password=Test@12344;Connect Timeout=30;Encrypt=False;TrustServerCertificate=False;ApplicationIntent=ReadWrite;MultiSubnetFailover=False;";
             //test ab  avcsadasdasd
 
             if (!string.Equals(User.FindFirstValue("orgRole"), "Owner", StringComparison.OrdinalIgnoreCase))
