@@ -494,25 +494,18 @@ namespace Repository.GitHub
                 "PR #{Num} synchronized",
                 pr.Number);
 
-            //if (owner?.GitHubAccessToken != null)
-            //{
-            //    // Delete old files
-            //    var oldFiles = await _db.PullRequestFiles
-            //        .Where(f => f.PullRequestId == pr.Id)
-            //        .ToListAsync();
+            var headSha = root.GetProperty("pull_request").GetProperty("head").GetProperty("sha").GetString();
+            var filesOk = owner?.GitHubAccessToken != null
+                && await FetchAndSavePrFilesAsync(owner.GitHubAccessToken, pr.Repository.FullName, pr.Number, pr.Id, headSha);
 
-            //    if (oldFiles.Any())
-            //    {
-            //        _db.PullRequestFiles.RemoveRange(oldFiles);
-            //        await _db.SaveChangesAsync();
-            //    }
-
-            //    await FetchAndSavePrFilesAsync(
-            //        owner.GitHubAccessToken,
-            //        pr.Repository.FullName,
-            //        pr.Number,
-            //        pr.Id);
-            //}
+            if (!filesOk)
+            {
+                _logger.LogError("PR #{Num}: could not load the new diff - review NOT queued", pr.Number);
+                pr.ReviewStatus = "Failed";
+                pr.MergeRecommendation = null;
+                await _db.SaveChangesAsync();
+                return null;
+            }
 
             return pr;
         }
