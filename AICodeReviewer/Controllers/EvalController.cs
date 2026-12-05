@@ -26,7 +26,7 @@ namespace AICodeReviewer.Controllers
         [HttpPost("run")]
         public async Task<IActionResult> Run([FromBody] EvalRequest request, CancellationToken ct)
         {
-            var tests = _dbContext.Users.FindAsync();
+            var tests = _dbContext.Users.FindAsync(1);
             //test ab  avcsadasdasd
 
             if (!string.Equals(User.FindFirstValue("orgRole"), "Owner", StringComparison.OrdinalIgnoreCase))
