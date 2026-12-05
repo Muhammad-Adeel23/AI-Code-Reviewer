@@ -361,34 +361,71 @@ namespace Repository.GitHub
             // Fetch PR files
             if (!string.IsNullOrEmpty(token))
             {
-                await FetchAndSavePrFilesAsync(
-                    token,
-                    repo.FullName,
-                    newPr.Number,
-                    newPr.Id);
+                var filesOk = await FetchAndSavePrFilesAsync(token, repo.FullName, newPr.Number, newPr.Id,
+                    root.GetProperty("pull_request").GetProperty("head").GetProperty("sha").GetString());
+                if (!filesOk)
+                {
+                    newPr.ReviewStatus = "Failed";
+                    await _db.SaveChangesAsync();
+                    return null;          // no review is queued on an empty diff
+                }
             }
 
             return newPr;
         }
 
         // ─── PR Synchronized (new commits) ───────────────────────────────────
-        private async Task FetchAndSavePrFilesAsync(
-            string token, string repoFullName, int prNumber, int pullRequestId)
+        private async Task<bool> FetchAndSavePrFilesAsync(
+    string token, string repoFullName, int prNumber, int pullRequestId, string? expectedHeadSha = null)
         {
             try
             {
                 using var client = new HttpClient();
-                client.DefaultRequestHeaders.Authorization =
-                    new AuthenticationHeaderValue("Bearer", token);
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("AICodeReviewer");
+                client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 
-                var response = await client.GetAsync(
-                    $"https://api.github.com/repos/{repoFullName}/pulls/{prNumber}/files?per_page=100");
+                // GitHub can fire the webhook before the PR diff is recomputed: wait until the PR head matches the push.
+                if (!string.IsNullOrEmpty(expectedHeadSha))
+                {
+                    for (var attempt = 1; attempt <= 4; attempt++)
+                    {
+                        var prResp = await client.GetAsync($"https://api.github.com/repos/{repoFullName}/pulls/{prNumber}");
+                        if (prResp.IsSuccessStatusCode)
+                        {
+                            using var prDoc = JsonDocument.Parse(await prResp.Content.ReadAsStringAsync());
+                            var head = prDoc.RootElement.GetProperty("head").GetProperty("sha").GetString();
+                            if (string.Equals(head, expectedHeadSha, StringComparison.OrdinalIgnoreCase)) break;
+                        }
+                        if (attempt == 4)
+                            _logger.LogWarning("PR #{Num}: head sha still differs from the pushed one after retries", prNumber);
+                        else
+                            await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
+                    }
+                }
 
-                if (!response.IsSuccessStatusCode) return;
+                var files = new List<JsonElement>();
+                for (var page = 1; page <= 30; page++)            // GitHub: max 100 per page, max 3000 files per PR
+                {
+                    var response = await client.GetAsync(
+                        $"https://api.github.com/repos/{repoFullName}/pulls/{prNumber}/files?per_page=100&page={page}");
 
-                var json = await response.Content.ReadAsStringAsync();
-                var files = JsonSerializer.Deserialize<JsonElement[]>(json) ?? [];
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        var body = await response.Content.ReadAsStringAsync();
+                        _logger.LogError("GitHub files API returned {Status} for {Repo} PR#{Num}: {Body}",
+                            (int)response.StatusCode, repoFullName, prNumber, body.Length > 300 ? body[..300] : body);
+                        return false;                              // keep the OLD rows; never leave the PR with no diff
+                    }
+
+                    var pageFiles = JsonSerializer.Deserialize<JsonElement[]>(await response.Content.ReadAsStringAsync()) ?? [];
+                    files.AddRange(pageFiles);
+                    if (pageFiles.Length < 100) break;
+                }
+
+                // replace the stored diff only now that the complete new list is in memory
+                var old = await _db.PullRequestFiles.Where(f => f.PullRequestId == pullRequestId).ToListAsync();
+                _db.PullRequestFiles.RemoveRange(old);
 
                 foreach (var file in files)
                 {
@@ -397,20 +434,20 @@ namespace Repository.GitHub
                         PullRequestId = pullRequestId,
                         FileName = file.GetProperty("filename").GetString() ?? "",
                         Status = file.GetProperty("status").GetString() ?? "",
-                        Additions = file.TryGetProperty("additions", out var add)
-                                        ? add.GetInt32() : 0,
-                        Deletions = file.TryGetProperty("deletions", out var del)
-                                        ? del.GetInt32() : 0,
-                        Patch = file.TryGetProperty("patch", out var patch)
-                                        ? patch.GetString() : null
+                        Additions = file.TryGetProperty("additions", out var add) ? add.GetInt32() : 0,
+                        Deletions = file.TryGetProperty("deletions", out var del) ? del.GetInt32() : 0,
+                        Patch = file.TryGetProperty("patch", out var patch) ? patch.GetString() : null
                     });
                 }
 
                 await _db.SaveChangesAsync();
+                _logger.LogInformation("PR #{Num}: stored {Count} file diff(s)", prNumber, files.Count);
+                return true;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Files fetch mein masla PR#{Num}", prNumber);
+                return false;
             }
         }
 
@@ -433,6 +470,7 @@ namespace Repository.GitHub
             }
 
             pr.ReviewStatus = "Pending";
+            pr.MergeRecommendation = null;
             pr.HeadSha = root.GetProperty("pull_request").GetProperty("head").GetProperty("sha").GetString();
             pr.GitHubUpdatedAt = DateTime.UtcNow;
             pr.UpdatedAt = DateTime.UtcNow;
@@ -456,25 +494,25 @@ namespace Repository.GitHub
                 "PR #{Num} synchronized",
                 pr.Number);
 
-            if (owner?.GitHubAccessToken != null)
-            {
-                // Delete old files
-                var oldFiles = await _db.PullRequestFiles
-                    .Where(f => f.PullRequestId == pr.Id)
-                    .ToListAsync();
+            //if (owner?.GitHubAccessToken != null)
+            //{
+            //    // Delete old files
+            //    var oldFiles = await _db.PullRequestFiles
+            //        .Where(f => f.PullRequestId == pr.Id)
+            //        .ToListAsync();
 
-                if (oldFiles.Any())
-                {
-                    _db.PullRequestFiles.RemoveRange(oldFiles);
-                    await _db.SaveChangesAsync();
-                }
+            //    if (oldFiles.Any())
+            //    {
+            //        _db.PullRequestFiles.RemoveRange(oldFiles);
+            //        await _db.SaveChangesAsync();
+            //    }
 
-                await FetchAndSavePrFilesAsync(
-                    owner.GitHubAccessToken,
-                    pr.Repository.FullName,
-                    pr.Number,
-                    pr.Id);
-            }
+            //    await FetchAndSavePrFilesAsync(
+            //        owner.GitHubAccessToken,
+            //        pr.Repository.FullName,
+            //        pr.Number,
+            //        pr.Id);
+            //}
 
             return pr;
         }
