@@ -28,7 +28,9 @@ namespace AICodeReviewer.Controllers
         {
             var tests = _dbContext.Users.FindAsync(1);
             //test ab  avcsadasdasdssad
+
             var bca = "gsk_Grafrte123VDSAZOWGdyb3FYNrEpxDk02DoRvPkheivQ1omE";
+
             if (!string.Equals(User.FindFirstValue("orgRole"), "Owner", StringComparison.OrdinalIgnoreCase))
                 return StatusCode(403, ApiResponse<object>.Fail("Sirf Owner eval chala sakta hai"));
 
