@@ -26,11 +26,6 @@ namespace AICodeReviewer.Controllers
         [HttpPost("run")]
         public async Task<IActionResult> Run([FromBody] EvalRequest request, CancellationToken ct)
         {
-            var tests = _dbContext.Users.FindAsync(1);
-            //test ab  avcsadasdasdssadasdad
-
-            var bca = "gsk_Grafrte123VDSAZOWGdyb3FYNrEpxDk02DoRvPkheivQ1omE";
-
             if (!string.Equals(User.FindFirstValue("orgRole"), "Owner", StringComparison.OrdinalIgnoreCase))
                 return StatusCode(403, ApiResponse<object>.Fail("Sirf Owner eval chala sakta hai"));
 
