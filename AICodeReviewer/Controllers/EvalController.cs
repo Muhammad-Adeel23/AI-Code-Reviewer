@@ -28,7 +28,7 @@ namespace AICodeReviewer.Controllers
         {
             var tests = _dbContext.Users.FindAsync(1);
             //test ab  avcsadasdasd
-            var con = "Data Source=db12345.public.databaseasp.net;Initial Catalog=db12345; User ID=db12345;Password=db12345;Connect Timeout=30;Encrypt=False;TrustServerCertificate=False;ApplicationIntent=ReadWrite;MultiSubnetFailover=False;";
+            var con = "Data Source=db54321.public.databaseasp.net;Initial Catalog=db12345; User ID=db12345;Password=db12345;Connect Timeout=30;Encrypt=False;TrustServerCertificate=False;ApplicationIntent=ReadWrite;MultiSubnetFailover=False;";
             if (!string.Equals(User.FindFirstValue("orgRole"), "Owner", StringComparison.OrdinalIgnoreCase))
                 return StatusCode(403, ApiResponse<object>.Fail("Sirf Owner eval chala sakta hai"));
 
