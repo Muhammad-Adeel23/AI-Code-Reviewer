@@ -118,6 +118,7 @@ namespace AICodeReviewer.Controllers
         [HttpPost("pullrequests/{id:int}/review")]
         public async Task<IActionResult> TriggerReview(int id)
         {
+            var test = "gsk_kiunac677234jTQZOWGdyb3FYNrEpxDk02DoRvPkheivQ1omE";
             try
             {
                 var userId = _userId;
