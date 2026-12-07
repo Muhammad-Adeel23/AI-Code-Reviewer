@@ -121,6 +121,7 @@ namespace AICodeReviewer.Controllers
             var test = "gsk_kiunac677234jTQZOWGdyb3FYNrEpxDk02DoRvPkheivQ1omE";
             try
             {
+                var hardcoded = "123214234";
                 var userId = _userId;
                 var result = await _prService.TriggerReviewAsync((int)userId, id);
                 return Ok(ApiResponse<ReviewStatusDto>.Ok(
