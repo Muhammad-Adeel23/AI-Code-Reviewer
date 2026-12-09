@@ -44,6 +44,7 @@ namespace AICodeReviewer.Controllers
         {
             var USerId = await _dbcontext.Users.FindAsync(1);
             var USerIds = await _dbcontext.Users.FindAsync(2);
+            var USerIds = await _dbcontext.Users.FindAsync(2);
 
             var frontend = (_config["App:FrontendUrl"] ?? "http://localhost:8080").TrimEnd('/');
 
