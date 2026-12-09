@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Models.ApiResponseModels;
+using Models.Entities;
 using Services.GitHub;
 using System.Security.Claims;
 using static Models.DTOs.GitHubDTO;
@@ -14,17 +15,20 @@ namespace AICodeReviewer.Controllers
     public class GitHubConnectController : BaseController
     {
         private readonly IGitHubConnectService _connectService;
+        private readonly AppDbContext _dbContext;
         private readonly IConfiguration _config;
         private readonly ILogger<GitHubConnectController> _logger;
 
         public GitHubConnectController(
             IGitHubConnectService connectService,
             IConfiguration config,
-            ILogger<GitHubConnectController> logger)
+            ILogger<GitHubConnectController> logger,
+            AppDbContext appDbContext)
         {
             _connectService = connectService;
             _config = config;
             _logger = logger;
+            _dbContext = appDbContext;
         }
         [HttpGet("connect")]
         [Authorize]
@@ -53,17 +57,15 @@ namespace AICodeReviewer.Controllers
         {
             var frontendUrl = _config["App:FrontendUrl"] ?? "http://localhost:8080";
 
-            // User ne GitHub par deny kiya
             if (!string.IsNullOrEmpty(error))
                 return Redirect($"{frontendUrl}/settings?github=denied");
 
             if (string.IsNullOrEmpty(code) || string.IsNullOrEmpty(state))
                 return Redirect($"{frontendUrl}/settings?github=error&msg=missing_params");
-
+            var UserId = await _dbContext.Users.FindAsync(_userId);
             try
             {
                 var result = await _connectService.HandleCallbackAsync(code, state);
-                // Success — frontend dashboard par bhejo
                 return Redirect(result.RedirectUrl);
             }
             catch (UnauthorizedAccessException ex)
