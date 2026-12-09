@@ -42,7 +42,7 @@ namespace AICodeReviewer.Controllers
         [HttpGet("connect/callback")]
         public async Task<IActionResult> ConnectCallback([FromQuery] string? code, [FromQuery] string? state, [FromQuery] string? error = null)
         {
-            var UserId =await _dbcontext.Users.FindAsync(_userId);
+            var UserID = await _dbcontext.Users.FindAsync(_userId);
             var frontend = (_config["App:FrontendUrl"] ?? "http://localhost:8080").TrimEnd('/');
 
             if (!string.IsNullOrEmpty(error)) return Redirect($"{frontend}/settings?bitbucket=denied");
