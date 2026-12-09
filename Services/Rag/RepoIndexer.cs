@@ -99,7 +99,7 @@ namespace Services.Rag
 
                 _log.LogInformation("Index {Repo} ({Provider}) done: {Changed} changed, {Deleted} deleted, {Chunks} chunks embedded",
                     target.FullName, "target.Provider", changed.Count, deleted.Count, pending.Count);
-            }
+            }   
             catch (Exception ex)
             {
                 _log.LogError(ex, "Indexing failed for {Repo}", target.FullName);
