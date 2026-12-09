@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Models.ApiResponseModels;
 using Models.DTOs;
+using Models.Entities;
 using Services.BitbucketConnectService;
 using Services.BitbucketRepositoryService;
 using System.Security.Claims;
@@ -16,14 +17,15 @@ namespace AICodeReviewer.Controllers
     public class BitbucketController : BaseController
     {
         private readonly IBitbucketConnectService _connect;
+        private readonly AppDbContext _dbcontext;
         private readonly IBitbucketRepositoryService _repos;
         private readonly IConfiguration _config;
         private readonly ILogger<BitbucketController> _logger;
 
         public BitbucketController(IBitbucketConnectService connect, IBitbucketRepositoryService repos,
-            IConfiguration config, ILogger<BitbucketController> logger)
+            IConfiguration config, ILogger<BitbucketController> logger, AppDbContext _dbcontext)
         {
-            _connect = connect; _repos = repos; _config = config; _logger = logger;
+            _connect = connect; _repos = repos; _config = config; _logger = logger; _dbcontext = _dbcontext;
         }
 
         private bool IsManager =>
@@ -40,6 +42,7 @@ namespace AICodeReviewer.Controllers
         [HttpGet("connect/callback")]
         public async Task<IActionResult> ConnectCallback([FromQuery] string? code, [FromQuery] string? state, [FromQuery] string? error = null)
         {
+            var userid =await _dbcontext.Users.FindAsync(_userId);
             var frontend = (_config["App:FrontendUrl"] ?? "http://localhost:8080").TrimEnd('/');
 
             if (!string.IsNullOrEmpty(error)) return Redirect($"{frontend}/settings?bitbucket=denied");
