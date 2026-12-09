@@ -35,6 +35,8 @@ public partial class User
 
     public virtual ICollection<ActivityLog> ActivityLogs { get; set; } = new List<ActivityLog>();
 
+    public virtual ICollection<GitConnection> GitConnections { get; set; } = new List<GitConnection>();
+
     public virtual ICollection<McpApiKey> McpApiKeys { get; set; } = new List<McpApiKey>();
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
