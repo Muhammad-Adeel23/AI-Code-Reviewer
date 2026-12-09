@@ -27,6 +27,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<EmailNotification> EmailNotifications { get; set; }
 
+    public virtual DbSet<GitConnection> GitConnections { get; set; }
+
     public virtual DbSet<Hash> Hashes { get; set; }
 
     public virtual DbSet<InvitationTemplate> InvitationTemplates { get; set; }
@@ -88,6 +90,10 @@ public partial class AppDbContext : DbContext
     public virtual DbSet<User> Users { get; set; }
 
     public virtual DbSet<UserSetting> UserSettings { get; set; }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
+        => optionsBuilder.UseSqlServer("Data Source=db56455.public.databaseasp.net;Initial Catalog=db56455; User ID=db56455;Password=H!tm@n47;Connect Timeout=30;Encrypt=False;TrustServerCertificate=False;ApplicationIntent=ReadWrite;MultiSubnetFailover=False;");
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -199,6 +205,28 @@ public partial class AppDbContext : DbContext
                 .HasPrincipalKey(p => p.SeqKey)
                 .HasForeignKey(d => d.TemplateSeqKey)
                 .HasConstraintName("FK_EmailNotification_Template");
+        });
+
+        modelBuilder.Entity<GitConnection>(entity =>
+        {
+            entity.HasIndex(e => new { e.Provider, e.ExternalUserId }, "UQ_GC_Provider_External").IsUnique();
+
+            entity.HasIndex(e => new { e.UserId, e.Provider }, "UQ_GC_User_Provider").IsUnique();
+
+            entity.Property(e => e.AccessToken).HasMaxLength(4000);
+            entity.Property(e => e.AvatarUrl).HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.DisplayName).HasMaxLength(200);
+            entity.Property(e => e.ExternalUserId).HasMaxLength(100);
+            entity.Property(e => e.Login).HasMaxLength(100);
+            entity.Property(e => e.Provider).HasMaxLength(20);
+            entity.Property(e => e.RefreshToken).HasMaxLength(1000);
+            entity.Property(e => e.Scopes).HasMaxLength(500);
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasOne(d => d.User).WithMany(p => p.GitConnections)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("FK_GC_User");
         });
 
         modelBuilder.Entity<Hash>(entity =>
@@ -514,6 +542,10 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.GitHubRepoId, "UQ_Repo_GitHubId").IsUnique();
 
+            entity.HasIndex(e => new { e.Provider, e.ExternalRepoId }, "UQ_Repo_Provider_External")
+                .IsUnique()
+                .HasFilter("([ExternalRepoId] IS NOT NULL)");
+
             entity.Property(e => e.AutoReview).HasDefaultValue(true);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())");
             entity.Property(e => e.CustomInstructions).HasMaxLength(2000);
@@ -521,6 +553,7 @@ public partial class AppDbContext : DbContext
                 .HasMaxLength(100)
                 .HasDefaultValue("main");
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.ExternalRepoId).HasMaxLength(100);
             entity.Property(e => e.FullName).HasMaxLength(300);
             entity.Property(e => e.GitHubUrl).HasMaxLength(500);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
@@ -528,6 +561,10 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.MaxFilesPerReview).HasDefaultValue(20);
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.NotifyOnHigh).HasDefaultValue(true);
+            entity.Property(e => e.Provider)
+                .HasMaxLength(20)
+                .HasDefaultValue("GitHub");
+            entity.Property(e => e.ProviderWebhookId).HasMaxLength(100);
             entity.Property(e => e.SeverityThreshold)
                 .HasMaxLength(20)
                 .HasDefaultValue("ALL");
