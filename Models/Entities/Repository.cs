@@ -53,6 +53,12 @@ public partial class Repository
 
     public bool UseRag { get; set; }
 
+    public string Provider { get; set; } = null!;
+
+    public string? ExternalRepoId { get; set; }
+
+    public string? ProviderWebhookId { get; set; }
+
     public virtual ICollection<ActivityLog> ActivityLogs { get; set; } = new List<ActivityLog>();
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();

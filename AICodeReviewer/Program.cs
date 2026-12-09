@@ -9,8 +9,10 @@ using Microsoft.OpenApi.Models;
 using Models.Entities;
 using Repository.AIReview;
 using Repository.Authentication;
+using Repository.BitBucket;
 using Repository.Email;
 using Repository.EmailNotifications;
+using Repository.GitConnection;
 using Repository.GitHub;
 using Repository.GitHubRepos;
 using Repository.PullRequest;
@@ -21,17 +23,27 @@ using Repository.Teams;
 using Services.AIReview;
 using Services.AiReviewJob;
 using Services.Authentication;
+using Services.BitbucketApiClient;
+using Services.BitbucketConnectService;
+using Services.BitbucketRepositoryService;
+using Services.BitbucketReviewPublisher;
+using Services.BitbucketTokenProvider;
+using Services.BitbucketWebhookService;
 using Services.Email;
 using Services.GitHub;
 using Services.GitHubPoster;
 using Services.GitHubRepos;
+using Services.GitHubReviewPublisher;
 using Services.JWT;
 using Services.PullRequest;
 using Services.Rag;
+using Services.RepoSource;
 using Services.ReviewPipeline;
+using Services.ReviewPublisherFactory;
 using Services.Reviews;
 using Services.Rule;
 using Services.Teams;
+using Services.TokenProtector;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -58,6 +70,7 @@ builder.Services.AddSignalR();
 
 // ───────────────── DEPENDENCY INJECTION ─────────────────
 builder.Services.AddScoped<IAuthenticationRepository, AuthenticationRepository>();
+builder.Services.AddScoped<IGitConnectionRepository, GitConnectionRepository>(); 
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IEmailVerificationService, EmailVerificationService>();
@@ -102,7 +115,24 @@ builder.Services.AddScoped<IReviewPipeline, ReviewPipeline>();
 builder.Services.AddScoped<IGitHubReviewPoster, GitHubReviewPoster>();
 builder.Services.AddScoped<IReviewRuleService, ReviewRuleService>();
 builder.Services.AddScoped<Services.Eval.IEvalService, Services.Eval.EvalService>();
+builder.Services.Configure<BitbucketOptions>(builder.Configuration.GetSection("Bitbucket"));
 
+builder.Services.AddScoped<IGitHubConnectRepository,GitHubConnectRepository>();
+builder.Services.AddScoped<IBitbucketRepoRepository, BitbucketRepoRepository>();
+
+builder.Services.AddSingleton<ITokenProtector, PlainTokenProtector>();
+builder.Services.AddScoped<IBitbucketApiClient, BitbucketApiClient>();
+builder.Services.AddScoped<IBitbucketTokenProvider, BitbucketTokenProvider>();
+builder.Services.AddScoped<IBitbucketConnectService,BitbucketConnectService>();
+builder.Services.AddScoped<IBitbucketRepositoryService, BitbucketRepositoryService>();
+builder.Services.AddScoped<IBitbucketWebhookService, BitbucketWebhookService>();
+
+// one review publisher and one repo source per git provider
+builder.Services.AddScoped<IReviewPublisher, GitHubReviewPublisher>();
+builder.Services.AddScoped<IReviewPublisherFactory,ReviewPublisherFactory>();
+builder.Services.AddScoped<IRepoSource, GitHubRepoSource>();
+builder.Services.AddScoped<IRepoSource, BitbucketRepoSource>();
+builder.Services.AddScoped<IRepoSourceFactory,RepoSourceFactory>();
 
 
 
